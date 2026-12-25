@@ -1,0 +1,126 @@
+name: DevOps Final 004
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "screenshots/**"
+      - "submission-content/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: lab-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kiểm tra student.env và đặt tên image
+        run: |
+          python3 scripts/prepare-lab.py "$GITHUB_REPOSITORY"
+          echo "APP_IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          echo "APP_TAG=$GITHUB_SHA" >> "$GITHUB_ENV"
+
+      - name: Build và khởi động stack
+        run: |
+          # TODO 1: Compose build, up và đợi các service sẵn sàng.
+          ______
+
+      - name: Smoke test qua Nginx
+        run: python3 scripts/smoke-test.py
+
+      - name: Đăng nhập GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_ACTOR: ${{ github.actor }}
+        run: |
+          # TODO 2: Đăng nhập GHCR bằng GH_ACTOR và GH_TOKEN.
+          ______
+
+      - name: Push image lên GHCR
+        run: |
+          # TODO 3: Push tag SHA; tạo và push tag latest.
+          ______
+          ______
+          ______
+
+      - name: Log khi lỗi
+        if: failure()
+        run: docker compose --env-file student.env logs --tail 80 || true
+
+      - name: Dọn stack trên runner
+        if: always()
+        run: |
+          docker compose --env-file student.env down -v || true
+
+  deploy:
+    # TODO 4: Chỉ deploy khi build thành công.
+    needs: ______
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cấu hình kết nối SSH
+        env:
+          # TODO 5: lấy đúng 3 GitHub Secrets.
+          SERVER_HOST: ______
+          SERVER_USER: ______
+          SERVER_SSH_KEY: ______
+        run: |
+          set -euo pipefail
+          [[ "$SERVER_HOST" =~ ^[a-zA-Z0-9.-]+$ && "$SERVER_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SERVER_SSH_KEY" > ~/.ssh/lab_key
+          chmod 600 ~/.ssh/lab_key
+          ssh-keyscan -H "$SERVER_HOST" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<SSH
+          Host lab
+            HostName $SERVER_HOST
+            User $SERVER_USER
+            IdentityFile ~/.ssh/lab_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            BatchMode yes
+          SSH
+          chmod 600 ~/.ssh/config
+          ssh lab true
+
+      - name: Deploy đúng commit đã build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          # Cấp quyền pull package qua token ngắn hạn; không lưu token trên server.
+          docker_cfg=$(ssh lab 'mktemp -d "$HOME/.devops-ghcr.XXXXXXXX"')
+          trap 'ssh lab "rm -rf -- \"$docker_cfg\""' EXIT
+          printf '%s' "$GH_TOKEN" | ssh lab "DOCKER_CONFIG='$docker_cfg' docker login ghcr.io -u '$GH_ACTOR' --password-stdin"
+          ssh lab "bash -s -- '$GITHUB_REPOSITORY' '$GITHUB_SHA' '$docker_cfg'" <<'REMOTE'
+          set -euo pipefail
+          repo=$1
+          sha=$2
+          export DOCKER_CONFIG=$3
+          cd "$HOME/${repo##*/}"
+          git fetch origin main
+          git merge --ff-only "$sha"
+          test "$(git rev-parse HEAD)" = "$sha"
+          git diff --quiet
+          git diff --cached --quiet
+          python3 scripts/prepare-lab.py "$repo"
+          export APP_IMAGE="ghcr.io/${repo,,}"
+          export APP_TAG="$sha"
+          # TODO 6: Pull image app rồi up -d, tuyệt đối không build lại trên server.
+          ______
+          ______
+          python3 scripts/smoke-test.py
+          docker compose --env-file student.env ps
+          REMOTE

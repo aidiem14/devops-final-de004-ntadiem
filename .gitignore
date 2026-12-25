@@ -1,0 +1,10 @@
+.gradle/
+build/
+.idea/
+.vscode/
+*.log
+.env
+.env.*
+deploy_key*
+*.pem
+*.key

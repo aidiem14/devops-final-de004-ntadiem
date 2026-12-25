@@ -1,0 +1,10 @@
+.git
+.github
+.gradle
+build
+student.env
+.env
+*.pem
+deploy_key*
+screenshots
+submission-content

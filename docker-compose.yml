@@ -1,0 +1,69 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    networks:
+      - lab
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+
+  app:
+    # TODO 1: build context.
+    build:
+      context: ______
+    # TODO 2: tên image và tag, mặc định latest.
+    image: "______"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      # TODO 3: ánh xạ biến database, user và password từ file môi trường.
+      DB_NAME: ______
+      DB_USER: ______
+      DB_PASSWORD: ______
+      STUDENT_NAME: ${STUDENT_NAME}
+      STUDENT_ID: ${STUDENT_ID}
+      STUDENT_CLASS: ${STUDENT_CLASS}
+      EXAM_CODE: ${EXAM_CODE}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - lab
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.27-alpine
+    depends_on:
+      - app
+    # TODO 4: ánh xạ APP_PORT của server sang cổng 80 của Nginx.
+    ports:
+      - "______"
+    # TODO 5: mount file cấu hình Nginx theo chế độ read-only.
+    volumes:
+      - ______
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/api/equipment"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+    networks:
+      - lab
+    restart: unless-stopped
+
+networks:
+  lab:
+
+volumes:
+  postgres_data:
