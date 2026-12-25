@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:17
+    image: postgres:17-alpine
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -19,18 +19,22 @@ services:
     restart: unless-stopped
 
   app:
-    # TODO 1: build context.
+    # TODO 1: Build context
     build:
-      context: ______
-    # TODO 2: tên image và tag, mặc định latest.
-    image: "______"
+      context: .
+
+    # TODO 2: Image va tag
+    image: "${APP_IMAGE}:${APP_TAG:-latest}"
+
     environment:
       DB_HOST: postgres
       DB_PORT: "5432"
-      # TODO 3: ánh xạ biến database, user và password từ file môi trường.
-      DB_NAME: ______
-      DB_USER: ______
-      DB_PASSWORD: ______
+
+      # TODO 3: Database environment
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+
       STUDENT_NAME: ${STUDENT_NAME}
       STUDENT_ID: ${STUDENT_ID}
       STUDENT_CLASS: ${STUDENT_CLASS}
@@ -46,12 +50,15 @@ services:
     image: nginx:1.27-alpine
     depends_on:
       - app
-    # TODO 4: ánh xạ APP_PORT của server sang cổng 80 của Nginx.
+
+    # TODO 4: Port mapping
     ports:
-      - "______"
-    # TODO 5: mount file cấu hình Nginx theo chế độ read-only.
+      - "${APP_PORT}:80"
+
+    # TODO 5: Mount Nginx configuration
     volumes:
-      - ______
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/api/equipment"]
       interval: 5s
